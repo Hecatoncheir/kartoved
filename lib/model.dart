@@ -659,6 +659,12 @@ class AppModel extends Cubit<LibraryState> {
     await _refresh();
   }
 
+  Future<void> confirmReviews(Set<int> sequences) async {
+    if (sequences.isEmpty) return;
+    await history.confirmPending(state.folder, sequences);
+    await _refresh();
+  }
+
   Future<void> discardScan(int seq, {bool pendingOnly = false}) async {
     if (!pendingOnly) _undoable = null;
     await history.discard(state.folder, seq, pendingOnly: pendingOnly);

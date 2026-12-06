@@ -878,6 +878,7 @@ class _CollectionPageState extends State<CollectionPage> {
                               ),
                             if (reviewOnly)
                               ReviewList(
+                                key: ValueKey(state.folder),
                                 onRescan: state.catalog == null
                                     ? null
                                     : _rescan,

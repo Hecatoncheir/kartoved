@@ -33,7 +33,7 @@ Future<void> chooseReview(
   }
 }
 
-class ReviewList extends StatelessWidget {
+class ReviewList extends StatefulWidget {
   const ReviewList({
     required this.onRescan,
     required this.onBackToAlbum,
@@ -41,24 +41,54 @@ class ReviewList extends StatelessWidget {
   });
   final ValueChanged<ScanEntry>? onRescan;
   final VoidCallback onBackToAlbum;
-  Future<void> open(BuildContext context, int seq) async {
+
+  @override
+  State<ReviewList> createState() => _ReviewListState();
+}
+
+class _ReviewListState extends State<ReviewList> {
+  final _selected = <int>{};
+  bool _saving = false;
+
+  Future<void> _open(int seq) async {
     try {
       await chooseReview(context, context.read<AppModel>(), seq);
     } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            duration: noticeDuration,
-            content: Text(context.strings.saveReviewFailed),
-          ),
-        );
-      }
+      _showSaveError();
     }
   }
 
+  Future<void> _confirmSelected() async {
+    final sequences = Set.of(_selected);
+    setState(() => _saving = true);
+    try {
+      await context.read<AppModel>().confirmReviews(sequences);
+    } catch (_) {
+      _showSaveError();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  void _showSaveError() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: noticeDuration,
+        content: Text(context.strings.saveReviewFailed),
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
-    final state = context.watch<AppModel>().state;
+  Widget build(BuildContext context) => BlocConsumer<AppModel, LibraryState>(
+    listenWhen: (previous, current) => previous.reviews != current.reviews,
+    listener: (_, state) =>
+        _selected.removeWhere((seq) => !state.reviews.containsKey(seq)),
+    builder: _buildReviews,
+  );
+
+  Widget _buildReviews(BuildContext context, LibraryState state) {
     final pending = state.recent
         .where((entry) => state.reviews.containsKey(entry.sequence))
         .toList();
@@ -89,7 +119,7 @@ class ReviewList extends StatelessWidget {
                   ),
                   TextButton(
                     style: TextButton.styleFrom(foregroundColor: libraryInk),
-                    onPressed: onBackToAlbum,
+                    onPressed: widget.onBackToAlbum,
                     child: Text(context.strings.backToAlbum),
                   ),
                 ],
@@ -99,6 +129,43 @@ class ReviewList extends StatelessWidget {
         ),
       );
     }
+    final allSelected = _selected.length == pending.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            TextButton(
+              onPressed: _saving
+                  ? null
+                  : () => setState(() {
+                      _selected.clear();
+                      if (!allSelected) _selected.addAll(state.reviews.keys);
+                    }),
+              child: Text(
+                allSelected
+                    ? context.strings.clearSelection
+                    : context.strings.selectAllCount(pending.length),
+              ),
+            ),
+            FilledButton(
+              onPressed: _saving || _selected.isEmpty ? null : _confirmSelected,
+              child: Text(
+                context.strings.confirmSelectedReviews(_selected.length),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Expanded(child: _reviewRows(state, pending)),
+      ],
+    );
+  }
+
+  Widget _reviewRows(LibraryState state, List<ScanEntry> pending) {
     return ListView.separated(
       key: PageStorageKey(('reviews', state.folder)),
       padding: EdgeInsets.only(
@@ -134,11 +201,20 @@ class ReviewList extends StatelessWidget {
                     state.reviews[item.sequence]!.reason.label(context),
                     style: const TextStyle(color: libraryMuted),
                   ),
-                  trailing: const Icon(
-                    Icons.chevron_right,
-                    color: libraryMuted,
+                  trailing: Checkbox(
+                    semanticLabel: card.name,
+                    value: _selected.contains(item.sequence),
+                    onChanged: _saving
+                        ? null
+                        : (value) => setState(() {
+                            if (value == true) {
+                              _selected.add(item.sequence);
+                            } else {
+                              _selected.remove(item.sequence);
+                            }
+                          }),
                   ),
-                  onTap: () => open(context, item.sequence),
+                  onTap: _saving ? null : () => _open(item.sequence),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -146,9 +222,9 @@ class ReviewList extends StatelessWidget {
                     alignment: Alignment.centerRight,
                     child: TextButton.icon(
                       style: TextButton.styleFrom(foregroundColor: libraryInk),
-                      onPressed: onRescan == null
+                      onPressed: _saving || widget.onRescan == null
                           ? null
-                          : () => onRescan!(item),
+                          : () => widget.onRescan!(item),
                       icon: const Icon(Icons.camera_alt_outlined, size: 19),
                       label: Text(
                         context.strings.rescan,

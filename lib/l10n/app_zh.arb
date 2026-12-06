@@ -229,6 +229,8 @@
   "closeMenu": "关闭菜单",
   "scanDestination": "扫描结果要保存到哪个相册？",
   "saveReviewFailed": "无法保存确认结果",
+  "clearSelection": "取消选择",
+  "confirmSelectedReviews": "确认（{count} 张）",
   "allCardsReviewed": "所有卡牌均已确认",
   "backToAlbum": "返回相册",
   "rescan": "重新拍摄",

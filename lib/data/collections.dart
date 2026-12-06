@@ -280,6 +280,26 @@ class History {
     );
   });
 
+  Future<void> confirmPending(int folder, Set<int> sequences) async {
+    final batch = _db.batch();
+    for (final seq in sequences) {
+      batch.rawUpdate(
+        '''
+        UPDATE scans SET review = NULL, flagged = coalesce((
+          SELECT confirmed.flagged FROM scans AS confirmed
+          WHERE confirmed.folder = scans.folder AND confirmed.id = scans.id
+            AND confirmed.lang = scans.lang AND confirmed.foil = scans.foil
+            AND confirmed.set_code = scans.set_code AND confirmed.review IS NULL
+          LIMIT 1
+        ), 0)
+        WHERE folder = ? AND seq = ? AND review IS NOT NULL
+        ''',
+        [folder, seq],
+      );
+    }
+    await batch.commit(noResult: true);
+  }
+
   Future<void> discard(int folder, int seq, {bool pendingOnly = false}) async {
     final condition = pendingOnly ? ' AND review IS NOT NULL' : '';
     await _db.delete(

@@ -229,6 +229,8 @@
   "closeMenu": "Close menu",
   "scanDestination": "Which album should receive scans?",
   "saveReviewFailed": "Could not save the review",
+  "clearSelection": "Clear selection",
+  "confirmSelectedReviews": "Confirm ({count})",
   "allCardsReviewed": "All cards reviewed",
   "backToAlbum": "Back to album",
   "rescan": "Rescan",

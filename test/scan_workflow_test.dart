@@ -283,6 +283,68 @@ void main() {
   });
 
   scannerTest(
+    'В альбоме можно подтвердить выбранные карты, затем всю очередь',
+    (app) async {
+      final (first, second, offscreen, other) = (await app.tester.runAsync(
+        () async {
+          const review = ScanReview(ReviewReason.language, [en, ru]);
+          final other = app.model.state.groups.firstWhere(
+            (group) => group.name == 'На обмен',
+          );
+          await app.history.add(en, folder: other.id, review: review);
+          await app.model.setFlag(ru, true);
+          final offscreen = await app.model.save(ru, review: review);
+          for (var index = 0; index < 9; index++) {
+            await app.model.save(ru, review: review);
+          }
+          final second = await app.model.save(ru, review: review);
+          final first = await app.model.save(en, review: review);
+          return (first, second, offscreen, other.id);
+        },
+      ))!;
+
+      await app.tap(find.text('Моя коллекция'));
+      await app.tap(find.text('На проверке · 12'));
+      final confirm = find.widgetWithText(FilledButton, 'Подтвердить (0)');
+      expect(app.tester.widget<FilledButton>(confirm).onPressed, isNull);
+      await app.tap(find.text('Выбрать все (12)'));
+      expect(find.text('Подтвердить (12)'), findsOneWidget);
+      await app.tap(find.text('Снять выделение'));
+
+      for (final seq in [first, second]) {
+        await app.tap(
+          find.descendant(
+            of: find.byKey(ValueKey(seq)),
+            matching: find.byType(Checkbox),
+          ),
+        );
+      }
+      await app.tap(find.text('Подтвердить (2)'));
+      await app.waitFor(
+        () => find.text('На проверке · 10').evaluate().isNotEmpty,
+      );
+      expect(app.model.state.reviews, isNot(contains(first)));
+      expect(app.model.state.reviews, isNot(contains(second)));
+      expect(app.model.state.holdings[ru.name]?[1], 3);
+      expect(find.byKey(ValueKey(offscreen)), findsNothing);
+
+      await app.tap(find.text('Выбрать все (10)'));
+      await app.tap(find.text('Подтвердить (10)'));
+      await app.waitFor(
+        () => find.text('Все карты проверены').evaluate().isNotEmpty,
+      );
+      expect(app.model.state.pendingByFolder, {other: 1});
+      expect(app.model.state.holdings[ru.name]?[1], 13);
+      final flagged = await app.tester.runAsync(
+        () => app.history.list(flaggedOnly: true),
+      );
+      final printing = flagged!.single;
+      expect(printing.card.printingKey, ru.printingKey);
+      expect(printing.quantity, 12);
+    },
+  );
+
+  scannerTest(
     'Пересъёмка из фильтра заменяет выбранную запись и сохраняет соседнюю',
     (app) async {
       final ids = (await app.tester.runAsync(() async {

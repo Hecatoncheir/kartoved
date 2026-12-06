@@ -466,6 +466,15 @@
   "closeMenu": "Закрыть меню",
   "scanDestination": "В какой альбом сканировать?",
   "saveReviewFailed": "Не удалось сохранить решение",
+  "clearSelection": "Снять выделение",
+  "confirmSelectedReviews": "Подтвердить ({count})",
+  "@confirmSelectedReviews": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "allCardsReviewed": "Все карты проверены",
   "backToAlbum": "К альбому",
   "rescan": "Переснять",
